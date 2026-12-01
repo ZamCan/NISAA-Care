@@ -9,6 +9,9 @@ import java.text.NumberFormat
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import android.view.MotionEvent
+import kotlin.math.atan2
+import kotlin.math.hypot
 import com.zamcan.nisaacare.R
 import kotlin.math.cos
 import kotlin.math.min
@@ -22,8 +25,9 @@ import kotlin.math.sin
  * they must never be read as confirmation of ovulation or a contraception method.
  */
 class CycleRingView(context: Context) : View(context) {
+    private var exploredDay: Int? = null
     var day: Int? = null
-        set(value) { field = value; invalidate() }
+        set(value) { field = value; exploredDay = null; invalidate() }
     var cycleLength: Int? = null
         set(value) { field = value; invalidate() }
     var phase: String = ""
@@ -44,7 +48,8 @@ class CycleRingView(context: Context) : View(context) {
     init {
         minimumHeight = NisaaDesign.dp(context, 190)
         contentDescription = context.getString(R.string.cycle_current)
-        isFocusable = false
+        isFocusable = true
+        isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
@@ -53,6 +58,35 @@ class CycleRingView(context: Context) : View(context) {
         (Color.green(a) * (1-t) + Color.green(b) * t).toInt(),
         (Color.blue(a) * (1-t) + Color.blue(b) * t).toInt()
     )
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (cycleLength == null) return false
+        val size = min(width, height).toFloat()
+        if (size <= 0f) return false
+        val x = event.x - width / 2f
+        val y = event.y - height / 2f
+        val distance = hypot(x, y)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            return distance <= size * .49f
+        }
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            if (distance <= size * .23f) exploredDay = null
+            else if (distance <= size * .49f) {
+                val angle = (Math.toDegrees(atan2(y.toDouble(), x.toDouble())) + 450.0) % 360.0
+                val length = cycleLength!!.coerceIn(21, 45)
+                exploredDay = (angle / 360.0 * length).toInt() + 1
+            }
+            performClick()
+            invalidate()
+            return true
+        }
+        return event.actionMasked != MotionEvent.ACTION_CANCEL
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -77,6 +111,8 @@ class CycleRingView(context: Context) : View(context) {
 
         val length = (cycleLength ?: 28).coerceIn(21, 45)
         val current = day?.takeIf { it in 1..length }
+        val selected = exploredDay?.takeIf { it in 1..length }
+        val exploring = selected != null
         val periodEnd = min(5, length)
         val estimatedOvulation = (length - 14).coerceIn(1, length)
         val fertileStart = (estimatedOvulation - 5).coerceAtLeast(periodEnd + 1)
@@ -131,10 +167,21 @@ class CycleRingView(context: Context) : View(context) {
             canvas.drawCircle(dx, dy, stroke * 0.24f, marker)
         }
 
+        if (selected != null) {
+            val a = Math.toRadians(-90.0 + (selected - .5) * 360.0 / length)
+            val x = cx + cos(a).toFloat() * radius
+            val y = cy + sin(a).toFloat() * radius
+            marker.color = ink
+            marker.style = Paint.Style.STROKE
+            marker.strokeWidth = size * .009f
+            canvas.drawCircle(x, y, stroke * .45f, marker)
+            marker.style = Paint.Style.FILL
+        }
+
         center.color = ink
         center.textSize = size * 0.19f
         center.typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
-        canvas.drawText(current?.let { numbers.format(it) } ?: "—", cx, cy + center.textSize * 0.28f, center)
+        canvas.drawText((selected ?: current)?.let { numbers.format(it) } ?: "—", cx, cy + center.textSize * 0.28f, center)
 
         sub.color = soft
         sub.textSize = size * 0.066f
@@ -143,13 +190,19 @@ class CycleRingView(context: Context) : View(context) {
 
         sub.color = sage
         sub.textSize = size * 0.062f
-        canvas.drawText(phase, cx, cy - size * .13f, sub)
+        val language = resources.configuration.locales[0].language
+        val exploreLabel = when (language) {
+            "ar" -> "استعراض اليوم"
+            "sw" -> "Chunguza siku"
+            else -> "Exploring day"
+        }
+        canvas.drawText(if (exploring) exploreLabel else phase, cx, cy - size * .13f, sub)
 
         contentDescription = buildString {
             append(context.getString(R.string.cycle_current))
             append(". ")
-            append(if (current == null) "Cycle day unavailable" else "Cycle day $current of $length")
-            if (phase.isNotBlank()) {
+            append(if (exploring) "$exploreLabel ${numbers.format(selected!!)}" else if (current == null) "Cycle day unavailable" else "Cycle day $current of $length")
+            if (!exploring && phase.isNotBlank()) {
                 append(". ")
                 append(phase)
             }
