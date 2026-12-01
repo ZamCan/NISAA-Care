@@ -2,6 +2,10 @@ package com.zamcan.nisaacare.ui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import java.text.NumberFormat
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
@@ -44,6 +48,12 @@ class CycleRingView(context: Context) : View(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
+    private fun blend(a: Int, b: Int, t: Float): Int = Color.rgb(
+        (Color.red(a) * (1-t) + Color.red(b) * t).toInt(),
+        (Color.green(a) * (1-t) + Color.green(b) * t).toInt(),
+        (Color.blue(a) * (1-t) + Color.blue(b) * t).toInt()
+    )
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val rose = NisaaDesign.color(context, R.color.nisaa_rose)
@@ -58,8 +68,8 @@ class CycleRingView(context: Context) : View(context) {
         if (size <= 0f) return
         val cx = width / 2f
         val cy = height / 2f
-        val radius = size * 0.315f
-        val stroke = (size * 0.075f).coerceAtLeast(8f * resources.displayMetrics.density)
+        val radius = size * 0.335f
+        val stroke = (size * 0.105f).coerceAtLeast(8f * resources.displayMetrics.density)
         val oval = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
         track.strokeWidth = stroke
         track.color = line
@@ -76,17 +86,38 @@ class CycleRingView(context: Context) : View(context) {
         // phases without suggesting that the biology changes at an exact instant.
         fun arc(startDay: Int, endDay: Int, color: Int) {
             if (endDay < startDay) return
-            segment.color = color
+            segment.shader = null
+            segment.color = blend(color, Color.BLACK, .30f)
             segment.strokeWidth = stroke
             val start = -90f + (startDay - 1).toFloat() / length * 360f + 1.4f
             val sweep = ((endDay - startDay + 1).toFloat() / length * 360f - 2.8f).coerceAtLeast(0f)
+            canvas.save()
+            canvas.translate(0f, stroke * .16f)
             canvas.drawArc(oval, start, sweep, false, segment)
+            canvas.restore()
+            segment.shader = RadialGradient(cx, cy, radius + stroke / 2f,
+                intArrayOf(color, blend(color, Color.BLACK, .18f), blend(color, Color.WHITE, .36f), color),
+                floatArrayOf(0f, .73f, .89f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawArc(oval, start, sweep, false, segment)
+            segment.shader = null
         }
 
+        if (cycleLength != null) {
         arc(1, periodEnd, rose)
         arc(periodEnd + 1, fertileStart - 1, terracotta)
         arc(fertileStart, fertileEnd, sage)
         arc(fertileEnd + 1, length, gold)
+        }
+
+        val numbers = NumberFormat.getIntegerInstance(resources.configuration.locales[0])
+        val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textAlign = Paint.Align.CENTER; textSize = size * .032f }
+        if (cycleLength != null) for (i in 1..length) {
+            val a = Math.toRadians(-90.0 + (i - .5) * 360.0 / length)
+            val r = radius + stroke * .82f
+            val x = cx + cos(a).toFloat() * r
+            val y = cy + sin(a).toFloat() * r
+            if (length <= 32 || i % 2 == 1 || i == current) canvas.drawText(numbers.format(i), x, y - (tick.ascent() + tick.descent()) / 2f, tick)
+        }
 
         // A small dot marks today's estimated position on the wheel.
         if (current != null) {
@@ -103,7 +134,7 @@ class CycleRingView(context: Context) : View(context) {
         center.color = ink
         center.textSize = size * 0.19f
         center.typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
-        canvas.drawText(current?.toString() ?: "—", cx, cy + center.textSize * 0.28f, center)
+        canvas.drawText(current?.let { numbers.format(it) } ?: "—", cx, cy + center.textSize * 0.28f, center)
 
         sub.color = soft
         sub.textSize = size * 0.066f
@@ -112,7 +143,7 @@ class CycleRingView(context: Context) : View(context) {
 
         sub.color = sage
         sub.textSize = size * 0.062f
-        canvas.drawText(phase, cx, cy + radius + stroke * 0.9f, sub)
+        canvas.drawText(phase, cx, cy - size * .13f, sub)
 
         contentDescription = buildString {
             append(context.getString(R.string.cycle_current))
