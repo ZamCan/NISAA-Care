@@ -38,7 +38,6 @@ import com.zamcan.nisaacare.domain.islamic.MenstruationFaithCatalog
 import com.zamcan.nisaacare.ui.AdBannerSlot
 import com.zamcan.nisaacare.ui.NisaaCalendarView
 import com.zamcan.nisaacare.ui.NisaaDesign
-import com.zamcan.nisaacare.ui.PatternView
 import com.zamcan.nisaacare.ui.MenstrualScienceDiagramView
 import java.time.LocalDate
 import java.time.YearMonth
@@ -158,24 +157,20 @@ private fun MainActivity.reviewLabel(state: ReviewState): String = when (state) 
 
 internal fun MainActivity.buildWomanHome(): View {
     val root = FrameLayout(this)
-    val pattern = PatternView(this).apply {
-        contentDescription = getString(R.string.app_description)
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-    root.addView(pattern, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, NisaaDesign.dp(this, 138)))
     val scroll = NisaaDesign.screenScroll(this)
     val body = scroll.getChildAt(0) as LinearLayout
     body.setPadding(NisaaDesign.dp(this, 20), NisaaDesign.dp(this, 22), NisaaDesign.dp(this, 20), NisaaDesign.dp(this, 30))
     val current = profile
     val name = current?.displayName?.takeIf { it.isNotBlank() }
     body.addView(
-        NisaaDesign.heroCard(
-            this,
-            getString(R.string.home_today),
-            if (name == null) getString(R.string.home_greeting_generic) else getString(R.string.home_greeting, name),
-            getString(R.string.app_tagline),
-            R.drawable.nisaa_woman_care
-        )
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(NisaaDesign.eyebrow(context, getString(R.string.home_today)))
+            addView(NisaaDesign.space(context, 0, 6))
+            addView(NisaaDesign.serif(context, if (name == null) getString(R.string.home_greeting_generic) else getString(R.string.home_greeting, name), 30f))
+            addView(NisaaDesign.space(context, 0, 6))
+            addView(NisaaDesign.body(context, getString(R.string.app_tagline)))
+        }
     )
     body.addView(NisaaDesign.space(this, 0, 14))
     addSpaced(body, NisaaDesign.softCard(this, 16).apply {
@@ -280,13 +275,6 @@ internal fun MainActivity.buildCycleScreen(): View = standardScreen(getString(R.
     val insight = calculateInsight()
     val summary = NisaaDesign.card(this, 18)
     if (insight.lastPeriodStart == null) {
-        summary.addView(android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.nisaa_woman_care)
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, NisaaDesign.dp(this@buildCycleScreen, 92))
-        })
-        summary.addView(NisaaDesign.space(this, 0, 8))
         summary.addView(NisaaDesign.text(this, getString(R.string.cycle_no_records), 18f, R.color.nisaa_ink, true))
         summary.addView(NisaaDesign.space(this, 0, 12))
         summary.addView(NisaaDesign.primaryButton(this, getString(R.string.cycle_add_record), R.drawable.ic_add) {
@@ -618,13 +606,14 @@ private fun MainActivity.saveCycleFromEntry(notes: String) {
 }
 
 internal fun MainActivity.buildHealthScreen(): View = standardScreen(getString(R.string.health_title)) { body ->
-    addSpaced(body, NisaaDesign.heroCard(
-        this,
-        getString(R.string.health_title),
-        getString(R.string.app_name),
-        getString(R.string.health_intro),
-        R.drawable.nisaa_woman_care
-    ), 0)
+    addSpaced(body, LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(NisaaDesign.eyebrow(context, getString(R.string.health_title)))
+            addView(NisaaDesign.space(context, 0, 6))
+            addView(NisaaDesign.serif(context, getString(R.string.app_name), 30f))
+            addView(NisaaDesign.space(context, 0, 6))
+            addView(NisaaDesign.body(context, getString(R.string.health_intro)))
+        }, 0)
 
     val language = LocaleManager.savedLanguage(this)
     val cycleLesson = MenstrualLearningCatalog.lessons.first { it.id == "cycle_map" }
@@ -701,19 +690,19 @@ private fun MainActivity.learningLessonCard(
 }
 
 internal fun MainActivity.buildFaithScreen(): View = standardScreen(getString(R.string.faith_title)) { body ->
-    addSpaced(body, NisaaDesign.heroCard(
-        this,
-        getString(R.string.faith_title),
-        getString(R.string.app_name),
-        getString(R.string.faith_intro),
-        R.drawable.nisaa_hero_faith
-    ), 14)
+    addSpaced(body, LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(NisaaDesign.eyebrow(context, getString(R.string.faith_title)))
+            addView(NisaaDesign.space(context, 0, 6))
+            addView(NisaaDesign.serif(context, getString(R.string.app_name), 30f))
+            addView(NisaaDesign.space(context, 0, 6))
+            addView(NisaaDesign.body(context, getString(R.string.faith_intro)))
+        }, 14)
 
     val language = LocaleManager.savedLanguage(this)
     val careCard = NisaaDesign.card(this, 20)
     careCard.addView(NisaaDesign.eyebrow(this, getString(R.string.worship_context_title)))
     careCard.addView(NisaaDesign.space(this, 0, 8))
-    careCard.addView(MenstrualScienceDiagramView(this, com.zamcan.nisaacare.domain.health.LearningVisual.CARE_SIGNAL), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, NisaaDesign.dp(this, 178)))
     careCard.addView(NisaaDesign.space(this, 0, 8))
     careCard.addView(NisaaDesign.body(this, getString(R.string.worship_context_body)))
     addSpaced(body, careCard, 10)
@@ -1053,13 +1042,14 @@ internal fun MainActivity.buildHusbandPrivateNotice(): View = standardScreen(get
 internal fun MainActivity.buildHusbandHome(): View = standardScreen(getString(R.string.husband_title)) { body ->
     addSpaced(
         body,
-        NisaaDesign.heroCard(
-            this,
-            getString(R.string.husband_title),
-            getString(R.string.app_name),
-            getString(R.string.husband_permission_required),
-            R.drawable.nisaa_hero_family
-        ),
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(NisaaDesign.eyebrow(context, getString(R.string.husband_title)))
+            addView(NisaaDesign.space(context, 0, 6))
+            addView(NisaaDesign.serif(context, getString(R.string.app_name), 30f))
+            addView(NisaaDesign.space(context, 0, 6))
+            addView(NisaaDesign.body(context, getString(R.string.husband_permission_required)))
+        },
         14
     )
     addSpaced(body, NisaaDesign.softCard(this, 20).apply {
