@@ -32,7 +32,7 @@ val adsEnabled = providers.gradleProperty("nisaa.ads.enabled")
 // Google's published test identifiers. They serve test ads only and earn
 // nothing. They are the fallback so the ad slots can be seen working before a
 // live AdMob account exists.
-val admobTestAppId = "ca-app-pub-3940256099942544/6300978111"
+val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
 val admobTestBannerUnitId = "ca-app-pub-3940256099942544/6300978111"
 val admobTestInterstitialUnitId = "ca-app-pub-3940256099942544/1033173712"
 
